@@ -1,0 +1,177 @@
+{
+  "entities": {
+    "ConversationSession": {
+      "title": "ConversationSession",
+      "description": "A user-owned JARVIS AI conversation session",
+      "type": "object",
+      "properties": {
+        "title": {
+          "type": "string",
+          "description": "Short display title for the session (1..120 chars)"
+        },
+        "lastMessagePreview": {
+          "type": "string",
+          "description": "Optional preview of the latest message (<= 240 chars)"
+        },
+        "messageCount": {
+          "type": "integer",
+          "description": "Count of messages stored in this session"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp written with FieldValue.serverTimestamp()"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp written with FieldValue.serverTimestamp()"
+        }
+      },
+      "required": ["title", "messageCount", "createdAt", "updatedAt"]
+    },
+    "ChatMessage": {
+      "title": "ChatMessage",
+      "description": "A single message turn within a JARVIS conversation session",
+      "type": "object",
+      "properties": {
+        "role": {
+          "type": "string",
+          "enum": ["USER", "JARVIS", "SYSTEM"],
+          "description": "Message author role"
+        },
+        "content": {
+          "type": "string",
+          "description": "Message text content (1..8000 chars)"
+        },
+        "commandTag": {
+          "type": "string",
+          "description": "Optional voice command tag (<= 64 chars)"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp written with FieldValue.serverTimestamp()"
+        }
+      },
+      "required": ["role", "content", "createdAt"]
+    },
+    "MemoryItem": {
+      "title": "MemoryItem",
+      "description": "A persistent fact remembered by JARVIS for the authenticated user",
+      "type": "object",
+      "properties": {
+        "fact": {
+          "type": "string",
+          "description": "The fact or note to remember (1..500 chars)"
+        },
+        "category": {
+          "type": "string",
+          "enum": ["PREFERENCE", "NOTE", "CONTACT", "FACT"],
+          "description": "Memory classification"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp written with FieldValue.serverTimestamp()"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp written with FieldValue.serverTimestamp()"
+        }
+      },
+      "required": ["fact", "category", "createdAt", "updatedAt"]
+    },
+    "JarvisPreferences": {
+      "title": "JarvisPreferences",
+      "description": "User-approved non-secret voice and HUD preferences",
+      "type": "object",
+      "properties": {
+        "voiceId": {
+          "type": "string",
+          "description": "ElevenLabs Voice ID (non-secret identifier)"
+        },
+        "voiceSpeed": {
+          "type": "number",
+          "description": "Speech rate between 0.7 and 1.2"
+        },
+        "voiceStability": {
+          "type": "number",
+          "description": "ElevenLabs stability between 0.0 and 1.0"
+        },
+        "voiceSimilarityBoost": {
+          "type": "number",
+          "description": "ElevenLabs similarity boost between 0.0 and 1.0"
+        },
+        "voiceVolume": {
+          "type": "number",
+          "description": "Playback volume between 0.0 and 1.0"
+        },
+        "wakeWord": {
+          "type": "string",
+          "description": "Configured wake phrase (e.g. Hey JARVIS)"
+        },
+        "wakeWordEnabled": {
+          "type": "boolean",
+          "description": "Whether hands-free wake phrase monitoring is enabled"
+        },
+        "autoSpeakEnabled": {
+          "type": "boolean",
+          "description": "Whether JARVIS automatically speaks responses aloud"
+        },
+        "ttsMode": {
+          "type": "string",
+          "enum": ["AUTO", "ELEVENLABS", "SYSTEM"],
+          "description": "Preferred speech synthesis engine mode"
+        },
+        "locationLabel": {
+          "type": "string",
+          "description": "HUD location label (e.g. Pakistan)"
+        },
+        "preferredLanguage": {
+          "type": "string",
+          "enum": ["AUTO", "ENGLISH", "URDU", "ROMAN_URDU"],
+          "description": "Preferred response language mode"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp written with FieldValue.serverTimestamp()"
+        }
+      },
+      "required": [
+        "voiceId",
+        "voiceSpeed",
+        "voiceStability",
+        "voiceSimilarityBoost",
+        "voiceVolume",
+        "wakeWord",
+        "wakeWordEnabled",
+        "autoSpeakEnabled",
+        "ttsMode",
+        "locationLabel",
+        "preferredLanguage",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}/sessions/{sessionId}": {
+      "schema": { "$ref": "#/entities/ConversationSession" },
+      "description": "User-owned conversation sessions"
+    },
+    "/users/{userId}/sessions/{sessionId}/messages/{messageId}": {
+      "schema": { "$ref": "#/entities/ChatMessage" },
+      "description": "Chronological messages inside a conversation session"
+    },
+    "/users/{userId}/memories/{memoryId}": {
+      "schema": { "$ref": "#/entities/MemoryItem" },
+      "description": "Saved user facts and memories"
+    },
+    "/users/{userId}/preferences/settings": {
+      "schema": { "$ref": "#/entities/JarvisPreferences" },
+      "description": "Non-secret voice and HUD settings for the user"
+    }
+  }
+}

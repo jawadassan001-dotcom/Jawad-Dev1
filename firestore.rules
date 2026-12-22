@@ -1,0 +1,157 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidSession(data) {
+      return data.title is string && data.title.size() >= 1 && data.title.size() <= 120 &&
+             data.messageCount is int && data.messageCount >= 0 && data.messageCount <= 10000 &&
+             (!('lastMessagePreview' in data) || (data.lastMessagePreview is string && data.lastMessagePreview.size() <= 240)) &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidMessage(data) {
+      return data.role in ['USER', 'JARVIS', 'SYSTEM'] &&
+             data.content is string && data.content.size() >= 1 && data.content.size() <= 8000 &&
+             (!('commandTag' in data) || (data.commandTag is string && data.commandTag.size() <= 64)) &&
+             data.createdAt is timestamp && data.createdAt <= request.time;
+    }
+
+    function isValidMemory(data) {
+      return data.fact is string && data.fact.size() >= 1 && data.fact.size() <= 500 &&
+             data.category in ['PREFERENCE', 'NOTE', 'CONTACT', 'FACT'] &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidPreferences(data) {
+      return data.voiceId is string && data.voiceId.size() >= 1 && data.voiceId.size() <= 128 &&
+             data.voiceSpeed is number && data.voiceSpeed >= 0.7 && data.voiceSpeed <= 1.2 &&
+             data.voiceStability is number && data.voiceStability >= 0.0 && data.voiceStability <= 1.0 &&
+             data.voiceSimilarityBoost is number && data.voiceSimilarityBoost >= 0.0 && data.voiceSimilarityBoost <= 1.0 &&
+             data.voiceVolume is number && data.voiceVolume >= 0.0 && data.voiceVolume <= 1.0 &&
+             data.wakeWord is string && data.wakeWord.size() >= 1 && data.wakeWord.size() <= 64 &&
+             data.wakeWordEnabled is bool &&
+             data.autoSpeakEnabled is bool &&
+             data.ttsMode in ['AUTO', 'ELEVENLABS', 'SYSTEM'] &&
+             data.locationLabel is string && data.locationLabel.size() >= 1 && data.locationLabel.size() <= 80 &&
+             data.preferredLanguage in ['AUTO', 'ENGLISH', 'URDU', 'ROMAN_URDU'] &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    match /users/{userId}/sessions/{sessionId} {
+      allow list: if isOwner(userId);
+      allow get: if isOwner(userId) && isValidId(sessionId);
+
+      allow create: if isOwner(userId) &&
+                       isValidId(sessionId) &&
+                       incoming().keys().hasAll(['title', 'messageCount', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['title', 'lastMessagePreview', 'messageCount', 'createdAt', 'updatedAt']) &&
+                       isValidSession(incoming());
+
+      allow update: if isOwner(userId) &&
+                       isValidId(sessionId) &&
+                       isValidSession(incoming()) &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['title', 'lastMessagePreview', 'messageCount', 'updatedAt']);
+
+      allow delete: if isOwner(userId) && isValidId(sessionId);
+
+      match /messages/{messageId} {
+        allow list: if isOwner(userId);
+        allow get: if isOwner(userId) && isValidId(sessionId) && isValidId(messageId);
+
+        allow create: if isOwner(userId) &&
+                         isValidId(sessionId) &&
+                         isValidId(messageId) &&
+                         incoming().keys().hasAll(['role', 'content', 'createdAt']) &&
+                         incoming().keys().hasOnly(['role', 'content', 'commandTag', 'createdAt']) &&
+                         isValidMessage(incoming());
+
+        allow update: if isOwner(userId) &&
+                         isValidId(sessionId) &&
+                         isValidId(messageId) &&
+                         isValidMessage(incoming()) &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().role == existing().role &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['content', 'commandTag']);
+
+        allow delete: if isOwner(userId) && isValidId(sessionId) && isValidId(messageId);
+      }
+    }
+
+    match /users/{userId}/memories/{memoryId} {
+      allow list: if isOwner(userId);
+      allow get: if isOwner(userId) && isValidId(memoryId);
+
+      allow create: if isOwner(userId) &&
+                       isValidId(memoryId) &&
+                       incoming().keys().hasAll(['fact', 'category', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['fact', 'category', 'createdAt', 'updatedAt']) &&
+                       isValidMemory(incoming());
+
+      allow update: if isOwner(userId) &&
+                       isValidId(memoryId) &&
+                       isValidMemory(incoming()) &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['fact', 'category', 'updatedAt']);
+
+      allow delete: if isOwner(userId) && isValidId(memoryId);
+    }
+
+    match /users/{userId}/preferences/{prefId} {
+      allow list: if isOwner(userId);
+      allow get: if isOwner(userId) && prefId == 'settings';
+
+      allow create: if isOwner(userId) &&
+                       prefId == 'settings' &&
+                       incoming().keys().hasAll([
+                         'voiceId', 'voiceSpeed', 'voiceStability', 'voiceSimilarityBoost',
+                         'voiceVolume', 'wakeWord', 'wakeWordEnabled', 'autoSpeakEnabled',
+                         'ttsMode', 'locationLabel', 'preferredLanguage', 'updatedAt'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'voiceId', 'voiceSpeed', 'voiceStability', 'voiceSimilarityBoost',
+                         'voiceVolume', 'wakeWord', 'wakeWordEnabled', 'autoSpeakEnabled',
+                         'ttsMode', 'locationLabel', 'preferredLanguage', 'updatedAt'
+                       ]) &&
+                       isValidPreferences(incoming());
+
+      allow update: if isOwner(userId) &&
+                       prefId == 'settings' &&
+                       isValidPreferences(incoming()) &&
+                       incoming().diff(existing()).affectedKeys().hasOnly([
+                         'voiceId', 'voiceSpeed', 'voiceStability', 'voiceSimilarityBoost',
+                         'voiceVolume', 'wakeWord', 'wakeWordEnabled', 'autoSpeakEnabled',
+                         'ttsMode', 'locationLabel', 'preferredLanguage', 'updatedAt'
+                       ]);
+
+      allow delete: if isOwner(userId) && prefId == 'settings';
+    }
+  }
+}

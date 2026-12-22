@@ -1,0 +1,6 @@
+{
+  "name": "JARVIS AI",
+  "description": "Futuristic holographic personal AI voice assistant inspired by Stark's JARVIS, featuring real-time speech recognition, Gemini AI reasoning, ElevenLabs text-to-speech, live device telemetry, and cloud conversation memory.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
